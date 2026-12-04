@@ -11,6 +11,9 @@ export async function getPackageInfo(
   entries: IndexEntry[],
 ): Promise<PackageInfo | undefined> {
   const packageInfo: Partial<PackageInfo> = {};
+  // v6-format packages (the rpm >= 6.0 default), and v4 packages over 4 GiB,
+  // carry LONGSIZE instead of SIZE. Prefer SIZE when both are present.
+  let longSize: number | undefined;
 
   for (const entry of entries) {
     switch (entry.info.tag) {
@@ -59,6 +62,15 @@ export async function getPackageInfo(
         packageInfo.size = entry.data.readInt32BE(0);
         break;
 
+      case RpmTag.LONGSIZE:
+        if (entry.info.type !== RpmType.INT64) {
+          throw new ParserError('Unexpected type for longsize tag', {
+            type: entry.info.type,
+          });
+        }
+        longSize = Number(entry.data.readBigUInt64BE(0));
+        break;
+
       case RpmTag.VERSION:
         if (entry.info.type !== RpmType.STRING) {
           throw new ParserError('Unexpected type for version tag', {
@@ -95,6 +107,10 @@ export async function getPackageInfo(
     if (eventLoopSpinner.isStarving()) {
       await eventLoopSpinner.spin();
     }
+  }
+
+  if (packageInfo.size === undefined && longSize !== undefined) {
+    packageInfo.size = longSize;
   }
 
   return isPackageInfo(packageInfo) ? packageInfo : undefined;
