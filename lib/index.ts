@@ -67,10 +67,37 @@ export async function getPackagesSqlite(
   try {
     const packageInfoBlobs =
       await getBlobsFromPackagesTableSqliteDb(sqliteDbBuffer);
-    const packages = await Promise.all(
-      packageInfoBlobs.map((data: Buffer) => bufferToPackageInfo(data)),
-    );
-    return { response: packages as PackageInfo[] };
+
+    let packagesSkipped = 0;
+    let packagesProcessed = 0;
+    const rpmPackageInfos = new Array<PackageInfo>();
+
+    for (const data of packageInfoBlobs) {
+      try {
+        const packageInfo = await bufferToPackageInfo(data);
+        if (packageInfo !== undefined) {
+          rpmPackageInfos.push(packageInfo);
+          packagesProcessed += 1;
+        } else {
+          debug('Skipping SQLite package entry with missing required tags');
+          packagesSkipped += 1;
+        }
+      } catch (error) {
+        debug(
+          `Skipping SQLite package entry due to parsing error: ${(error as ParserError)?.message || String(error)}`,
+        );
+        packagesSkipped += 1;
+      }
+    }
+
+    return {
+      response: rpmPackageInfos,
+      rpmMetadata: {
+        packagesProcessed,
+        packagesSkipped,
+        dbType: 'SQLite',
+      },
+    };
   } catch (error) {
     return { response: [], error: error as ParserError };
   }
