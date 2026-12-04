@@ -4,7 +4,7 @@ import { default as initSqlJs } from 'sql.js';
 import { getPackagesSqlite } from '../../../lib';
 
 // rpm-6/rpmdb.sqlite holds two one-file noarch packages built with rpm 6.1.0
-// (fedora:rawhide): hello-v4 (RPMFORMAT=4, SIZE and LONGSIZE) and hello-v6
+// (fedora:rawhide): hello-v4 (RPMFORMAT=4, SIZE only) and hello-v6
 // (RPMFORMAT=6, LONGSIZE only). Generated with:
 //   rpmbuild -bb --define "_rpmformat 4" hello-v4.spec
 //   rpmbuild -bb --define "_rpmformat 6" hello-v6.spec
@@ -14,7 +14,7 @@ import { getPackagesSqlite } from '../../../lib';
 // Expected values from:
 //   rpm --root /r -qa --qf '%{NAME} %{VERSION}-%{RELEASE} %{SIZE} %{LONGSIZE} %{RPMFORMAT}\n'
 //   hello-v6 1.0-1 (none) 6 6
-//   hello-v4 1.0-1 6 6 4
+//   hello-v4 1.0-1 6 6 4  (the %{LONGSIZE} query falls back to SIZE)
 const fixture = readFileSync(
   join(__dirname, '..', '..', 'fixtures', 'rpm-6', 'rpmdb.sqlite'),
 );

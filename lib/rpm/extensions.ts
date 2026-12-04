@@ -12,7 +12,7 @@ export async function getPackageInfo(
 ): Promise<PackageInfo | undefined> {
   const packageInfo: Partial<PackageInfo> = {};
   // v6-format packages (the rpm >= 6.0 default), and v4 packages over 4 GiB,
-  // carry LONGSIZE instead of SIZE. Prefer SIZE when both are present.
+  // carry LONGSIZE instead of SIZE. rpm writes one or the other; SIZE wins defensively.
   let longSize: number | undefined;
 
   for (const entry of entries) {
