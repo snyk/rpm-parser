@@ -100,6 +100,7 @@ describe('getPackageInfo()', () => {
       RpmTag.NAME,
       RpmTag.RELEASE,
       RpmTag.SIZE,
+      RpmTag.LONGSIZE,
       RpmTag.VERSION,
     ]) {
       const entry = {
@@ -215,5 +216,55 @@ describe('getPackageInfo()', () => {
     await expect(
       getPackageInfo([versionEntry, sizeEntry]),
     ).resolves.toBeUndefined();
+  });
+
+  describe('LONGSIZE', () => {
+    // v6-format packages (rpm >= 6.0 default) and v4 packages over 4 GiB
+    // carry LONGSIZE (INT64) and no SIZE.
+    const stringEntry = (tag: RpmTag, value: string): IndexEntry => ({
+      info: { tag, type: RpmType.STRING, count: 1, offset: 0 },
+      data: Buffer.from(`${value}\0`),
+      length: 0,
+    });
+    const requiredEntries: IndexEntry[] = [
+      stringEntry(RpmTag.NAME, 'package'),
+      stringEntry(RpmTag.VERSION, '1.2.3'),
+      stringEntry(RpmTag.RELEASE, 'rel'),
+    ];
+    const fiveGiB = 5 * 1024 * 1024 * 1024; // Does not fit in 32 bits.
+    const longSizeData = Buffer.alloc(8);
+    longSizeData.writeBigUInt64BE(BigInt(fiveGiB));
+    const longSizeEntry: IndexEntry = {
+      info: { tag: RpmTag.LONGSIZE, type: RpmType.INT64, count: 1, offset: 0 },
+      data: longSizeData,
+      length: 8,
+    };
+    const sizeEntry: IndexEntry = {
+      info: { tag: RpmTag.SIZE, type: RpmType.INT32, count: 1, offset: 0 },
+      data: Buffer.from([0x00, 0x00, 0x00, 0x2a]), // 42
+      length: 4,
+    };
+
+    it('reads size from LONGSIZE when SIZE is absent', async () => {
+      await expect(
+        getPackageInfo([...requiredEntries, longSizeEntry]),
+      ).resolves.toEqual({
+        name: 'package',
+        version: '1.2.3',
+        release: 'rel',
+        size: fiveGiB,
+      });
+    });
+
+    it('prefers SIZE when both SIZE and LONGSIZE are present', async () => {
+      for (const entries of [
+        [...requiredEntries, sizeEntry, longSizeEntry],
+        [...requiredEntries, longSizeEntry, sizeEntry],
+      ]) {
+        await expect(getPackageInfo(entries)).resolves.toMatchObject({
+          size: 42,
+        });
+      }
+    });
   });
 });

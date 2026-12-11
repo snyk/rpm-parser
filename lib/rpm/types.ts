@@ -52,6 +52,7 @@ export enum RpmTag {
   EPOCH = 1003,
   SIZE = 1009,
   ARCH = 1022,
+  LONGSIZE = 5009,
   MODULARITYLABEL = 5096,
   SOURCERPM = 1044,
 }
